@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dividendenportfolio · 3 ETF-Strategien im Vergleich</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --page:           #f9f9f7;
+    --surface-1:      #fcfcfb;
+    --surface-2:      #f2f2ee;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --grid:           #e1e0d9;
+    --baseline:       #c3c2b7;
+    --border:         rgba(11,11,11,0.10);
+    --shadow:         0 1px 2px rgba(11,11,11,.04), 0 4px 16px rgba(11,11,11,.06);
+    /* Variantenfarben (kategoriale Slots, CVD-geprüft) */
+    --c-nachhaltig:   #1baf7a;  /* aqua  – ESG */
+    --c-hybrid:       #2a78d6;  /* blau  – Kompromiss */
+    --c-rendite:      #eb6834;  /* orange – Rendite */
+    --good:           #006300;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page:           #0d0d0d;
+    --surface-1:      #1a1a19;
+    --surface-2:      #232321;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --grid:           #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+    --shadow:         0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.5);
+    --c-nachhaltig:   #199e70;
+    --c-hybrid:       #3987e5;
+    --c-rendite:      #d95926;
+    --good:           #0ca30c;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--text-primary);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+  /* ---------- Header ---------- */
+  header {
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-1);
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: saturate(1.2);
+  }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; max-width: 1200px; margin: 0 auto; }
+  .brand { display: flex; flex-direction: column; }
+  .brand h1 { font-size: 1.05rem; margin: 0; letter-spacing: -.01em; }
+  .brand span { font-size: .78rem; color: var(--text-muted); }
+  .theme-toggle {
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary);
+    border-radius: 999px; padding: 7px 14px; cursor: pointer; font-size: .82rem; font-weight: 600;
+    transition: background .15s;
+  }
+  .theme-toggle:hover { background: var(--grid); }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 40px 0 8px; }
+  .hero h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); margin: 0 0 10px; letter-spacing: -.02em; }
+  .hero p { color: var(--text-secondary); max-width: 62ch; margin: 0; }
+
+  /* ---------- Controls ---------- */
+  .controls {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px;
+    box-shadow: var(--shadow); padding: 22px; margin: 26px 0 34px;
+    display: grid; grid-template-columns: 1.4fr 1fr; gap: 26px;
+  }
+  .control-block label.title { display:block; font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color: var(--text-muted); font-weight:700; margin-bottom:12px; }
+  .sum-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+  .sum-value { font-size: 2.1rem; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .sum-row input[type=number] {
+    width: 170px; font-size: 1.4rem; font-weight: 700; padding: 6px 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  input[type=range] { width: 100%; accent-color: var(--c-hybrid); height: 26px; cursor: pointer; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .preset {
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary);
+    border-radius: 999px; padding: 6px 14px; cursor: pointer; font-size: .82rem; font-weight: 600;
+  }
+  .preset:hover { background: var(--grid); }
+  .preset.active { background: var(--c-hybrid); color:#fff; border-color: transparent; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .seg button { border: none; background: var(--surface-2); color: var(--text-secondary); padding: 8px 18px; cursor: pointer; font-size: .85rem; font-weight: 600; }
+  .seg button.active { background: var(--text-primary); color: var(--surface-1); }
+
+  /* ---------- Variant cards ---------- */
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 40px; }
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px;
+    box-shadow: var(--shadow); padding: 22px; position: relative; overflow: hidden;
+    border-top: 4px solid var(--accent);
+  }
+  .card[data-v=nachhaltig] { --accent: var(--c-nachhaltig); }
+  .card[data-v=hybrid]     { --accent: var(--c-hybrid); }
+  .card[data-v=rendite]    { --accent: var(--c-rendite); }
+  .card h3 { margin: 0 0 2px; font-size: 1.15rem; display:flex; align-items:center; gap:8px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--accent); display:inline-block; }
+  .card .tag { font-size: .82rem; color: var(--text-secondary); margin-bottom: 16px; min-height: 2.6em; }
+  .big-num { font-size: 2.2rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+  .big-num small { font-size: .95rem; font-weight: 600; color: var(--text-muted); }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; margin-top: 16px; font-size: .9rem; }
+  .kv dt { color: var(--text-secondary); }
+  .kv dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .pill { font-size: .74rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+  .pill.esg-100 { background: rgba(27,175,122,.15); color: var(--c-nachhaltig); }
+  .pill.esg-50  { background: rgba(42,120,214,.15); color: var(--c-hybrid); }
+  .pill.esg-0   { background: rgba(235,104,52,.15); color: var(--c-rendite); }
+
+  /* ---------- Sections & charts ---------- */
+  section.block { margin: 44px 0; }
+  section.block > h2 { font-size: 1.3rem; letter-spacing: -.01em; margin: 0 0 4px; }
+  section.block > p.lead { color: var(--text-secondary); margin: 0 0 20px; max-width: 70ch; }
+  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); padding: 22px; }
+  .chart-box { position: relative; height: 340px; }
+  .chart-grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 18px; }
+  .chart-grid-2 { display: grid; grid-template-columns: repeat(2,1fr); gap: 18px; }
+  .chart-box.sm { height: 260px; }
+  .panel h4 { margin: 0 0 4px; font-size: 1rem; }
+  .panel h4 .dot { margin-right: 6px; }
+  .panel .sub { color: var(--text-muted); font-size: .82rem; margin: 0 0 14px; }
+
+  /* ---------- Table ---------- */
+  table.cmp { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  table.cmp th, table.cmp td { padding: 12px 14px; text-align: right; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  table.cmp th:first-child, table.cmp td:first-child { text-align: left; font-variant-numeric: normal; }
+  table.cmp thead th { color: var(--text-muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+  table.cmp tbody tr:hover { background: var(--surface-2); }
+  table.cmp .vh { display:inline-flex; align-items:center; gap:7px; font-weight:700; }
+  table.cmp td.metric { color: var(--text-secondary); font-weight: 600; }
+
+  /* ---------- ETF detail ---------- */
+  details.etf { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); margin-bottom: 14px; overflow: hidden; }
+  details.etf summary { cursor: pointer; padding: 16px 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; list-style: none; }
+  details.etf summary::-webkit-details-marker { display: none; }
+  details.etf summary .chev { margin-left: auto; color: var(--text-muted); transition: transform .2s; }
+  details.etf[open] summary .chev { transform: rotate(90deg); }
+  .etf-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  .etf-table th, .etf-table td { padding: 10px 20px; border-top: 1px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; }
+  .etf-table th:first-child, .etf-table td:first-child { text-align: left; font-variant-numeric: normal; }
+  .etf-table thead th { color: var(--text-muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+
+  .note { background: var(--surface-2); border-left: 3px solid var(--c-rendite); border-radius: 8px; padding: 14px 18px; font-size: .88rem; color: var(--text-secondary); margin-top: 18px; }
+  footer { border-top: 1px solid var(--border); margin-top: 50px; padding: 28px 0 60px; color: var(--text-muted); font-size: .82rem; }
+  footer strong { color: var(--text-secondary); }
+
+  @media (max-width: 900px) {
+    .controls { grid-template-columns: 1fr; }
+    .cards { grid-template-columns: 1fr; }
+    .chart-grid-3, .chart-grid-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <h1>Dividendenportfolio · Strategievergleich</h1>
+      <span>3 ETF-Varianten · Stand August 2026</span>
+    </div>
+    <button class="theme-toggle" id="themeToggle" type="button">🌙 Dunkel</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="hero">
+    <h2>Drei ETF-Strategien im direkten Vergleich</h2>
+    <p>Von risikoarm &amp; nachhaltig bis renditeorientiert — alle drei Portfolios bestehen ausschließlich aus ausschüttenden ETFs, ohne Einzelaktien. Die Anlagesumme lässt sich frei wählen; alle Kennzahlen, Erträge und Grafiken rechnen sich live neu.</p>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <div class="control-block">
+      <label class="title" for="sumInput">Anlagevolumen</label>
+      <div class="sum-row">
+        <input type="number" id="sumInput" min="1000" max="1000000" step="1000" value="100000">
+        <span class="sum-value">€</span>
+      </div>
+      <input type="range" id="sumRange" min="10000" max="500000" step="5000" value="100000">
+      <div class="presets" id="presets">
+        <button class="preset" data-sum="50000">50.000 €</button>
+        <button class="preset active" data-sum="100000">100.000 €</button>
+        <button class="preset" data-sum="200000">200.000 €</button>
+        <button class="preset" data-sum="500000">500.000 €</button>
+      </div>
+    </div>
+    <div class="control-block">
+      <label class="title">Steuerlicher Status <span style="text-transform:none;font-weight:500;color:var(--text-muted)">(Sparerpauschbetrag)</span></label>
+      <div class="seg" id="taxSeg" role="tablist">
+        <button data-frei="1000" class="active" type="button">Single · 1.000 €</button>
+        <button data-frei="2000" type="button">Ehepaar · 2.000 €</button>
+      </div>
+      <p class="sub" style="color:var(--text-muted);font-size:.82rem;margin-top:14px">Netto-Berechnung mit Abgeltungssteuer 25 % + Solidaritätszuschlag 5,5 % = <strong>26,375 %</strong> auf Erträge über dem Freibetrag. Kirchensteuer nicht berücksichtigt.</p>
+    </div>
+  </div>
+
+  <!-- VARIANT CARDS -->
+  <div class="cards" id="cards"><!-- gefüllt per JS --></div>
+
+  <!-- BRUTTO/NETTO -->
+  <section class="block">
+    <h2>Jährliche Ausschüttung — Brutto vs. Netto</h2>
+    <p class="lead">Erwartete Bruttodividende pro Jahr und der Betrag, der nach Steuern übrig bleibt — für das gewählte Anlagevolumen.</p>
+    <div class="panel">
+      <div class="chart-box"><canvas id="chartIncome"></canvas></div>
+    </div>
+  </section>
+
+  <!-- RENDITE + RISIKO -->
+  <section class="block">
+    <h2>Rendite &amp; Nachhaltigkeit</h2>
+    <p class="lead">Die Ausschüttungsrendite ist unabhängig vom Anlagevolumen. Höhere Rendite geht hier mit geringerem ESG-Anteil einher — der zentrale Zielkonflikt.</p>
+    <div class="chart-grid-2">
+      <div class="panel">
+        <h4>Ausschüttungsrendite p.&nbsp;a.</h4>
+        <p class="sub">Gewichteter Portfolio-Durchschnitt</p>
+        <div class="chart-box sm"><canvas id="chartYield"></canvas></div>
+      </div>
+      <div class="panel">
+        <h4>Nachhaltigkeitsanteil (ESG)</h4>
+        <p class="sub">Anteil des Kapitals in ESG-/ESG-kompatiblen ETFs</p>
+        <div class="chart-box sm"><canvas id="chartEsg"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MONTHLY -->
+  <section class="block">
+    <h2>Ausschüttungskalender</h2>
+    <p class="lead">Verteilung der Bruttodividende über das Jahr. Alle Varianten zahlen im März/Juni/September/Dezember (globale ETFs) sowie Januar/April/Juli/Oktober (Euro-Dividenden-ETF). Februar, Mai, August und November bleiben leer — eine gleichmäßige Monatsverteilung ist bewusst nicht das Ziel.</p>
+    <div class="panel">
+      <div class="chart-box"><canvas id="chartMonthly"></canvas></div>
+    </div>
+  </section>
+
+  <!-- ALLOCATION -->
+  <section class="block">
+    <h2>Portfolio-Zusammensetzung</h2>
+    <p class="lead">Jede Variante besteht aus vier ETFs. Die Segmentgröße zeigt die Gewichtung, der Tooltip den Eurobetrag beim aktuellen Anlagevolumen.</p>
+    <div class="chart-grid-3" id="allocGrid"><!-- gefüllt per JS --></div>
+  </section>
+
+  <!-- COMPARISON TABLE -->
+  <section class="block">
+    <h2>Kennzahlen im Überblick</h2>
+    <div class="panel" style="overflow-x:auto">
+      <table class="cmp" id="cmpTable"><!-- gefüllt per JS --></table>
+    </div>
+    <div class="note" id="deltaNote"><!-- gefüllt per JS --></div>
+  </section>
+
+  <!-- ETF DETAILS -->
+  <section class="block">
+    <h2>ETF-Details je Variante</h2>
+    <p class="lead">Konkrete Fonds, ISINs, Kostenquoten (TER) und Gewichtungen. ISINs vor dem Kauf verifizieren und auf die ausschüttende (Dist) Anteilsklasse achten.</p>
+    <div id="etfDetails"><!-- gefüllt per JS --></div>
+  </section>
+
+  <footer>
+    <p><strong>Haftungsausschluss:</strong> Dieses Dokument dient ausschließlich der privaten Information und stellt keine Anlageberatung, Steuerberatung oder Aufforderung zum Kauf/Verkauf von Wertpapieren dar. Renditeangaben sind Schätzungen auf Basis historischer Ausschüttungen (Stand August 2026) und keine Garantie für die Zukunft. Dividenden können gekürzt oder gestrichen werden. ISINs und steuerliche Angaben sind vor einer Anlageentscheidung eigenständig zu verifizieren.</p>
+    <p>Erstellt als privater Vergleich · ETF-only · keine Einzelaktien</p>
+  </footer>
+
+</main>
+
+<script>
+"use strict";
+
+/* ============================================================
+   DATENMODELL — 3 ETF-Varianten
+   months: 0=Jan … 11=Dez (Ausschüttungsmonate)
+   y: erwartete Ausschüttungsrendite des ETF in % p.a.
+   ============================================================ */
+const Q_MJSD = [2, 5, 8, 11];   // März, Juni, September, Dezember
+const Q_JAJO = [0, 3, 6, 9];    // Januar, April, Juli, Oktober
+
+const VARIANTS = [
+  {
+    id: "nachhaltig", key: "nachhaltig",
+    name: "Nachhaltig",
+    tagline: "Breit, risikoarm, 100 % ESG. Reine Nachhaltigkeits-ETFs — der bewusste Renditeverzicht ist der Preis dafür.",
+    cssColor: "--c-nachhaltig",
+    esg: 100, risk: "Niedrig",
+    etfs: [
+      { name: "iShares MSCI World Quality Dividend ESG", isin: "IE00BYYHSQ67", ter: 0.38, weight: 40, y: 2.7, months: Q_MJSD, esg: true },
+      { name: "iShares MSCI World ESG Screened",         isin: "IE00BFNM3P36*", ter: 0.20, weight: 30, y: 1.7, months: Q_MJSD, esg: true },
+      { name: "SPDR S&P Euro Dividend Aristocrats",       isin: "IE00B5M1WJ87", ter: 0.30, weight: 20, y: 3.2, months: Q_JAJO, esg: false },
+      { name: "iShares MSCI EM ESG Enhanced",             isin: "IE00BFNM3G45*", ter: 0.18, weight: 10, y: 2.3, months: Q_MJSD, esg: true },
+    ],
+  },
+  {
+    id: "hybrid", key: "hybrid",
+    name: "Hybrid",
+    tagline: "50 % Renditetreiber + 50 % ESG-Anker. Schließt ~83 % des Renditeabstands zur Renditevariante bei halbem Nachhaltigkeitsanteil.",
+    cssColor: "--c-hybrid",
+    esg: 50, risk: "Mittel-niedrig",
+    etfs: [
+      { name: "iShares STOXX Global Select Dividend 100", isin: "DE000A0F5UH1", ter: 0.51, weight: 30, y: 5.0, months: Q_MJSD, esg: false },
+      { name: "Vanguard FTSE All-World High Dividend Yield", isin: "IE00B8GKDB10", ter: 0.22, weight: 20, y: 3.2, months: Q_MJSD, esg: false },
+      { name: "iShares MSCI World Quality Dividend ESG",  isin: "IE00BYYHSQ67", ter: 0.38, weight: 30, y: 2.7, months: Q_MJSD, esg: true },
+      { name: "SPDR S&P Euro Dividend Aristocrats",        isin: "IE00B5M1WJ87", ter: 0.30, weight: 20, y: 3.2, months: Q_JAJO, esg: false },
+    ],
+  },
+  {
+    id: "rendite", key: "rendite",
+    name: "Renditeorientiert",
+    tagline: "Maximale ETF-Rendite ohne Einzelaktien. Kein ESG-Filter — enthält konventionelle Energie-, Rohstoff- und Hochdividendensektoren.",
+    cssColor: "--c-rendite",
+    esg: 0, risk: "Mittel",
+    etfs: [
+      { name: "iShares STOXX Global Select Dividend 100",     isin: "DE000A0F5UH1", ter: 0.51, weight: 45, y: 5.0, months: Q_MJSD, esg: false },
+      { name: "Invesco S&P 500 High Dividend Low Volatility",  isin: "IE00BWTN6Y99", ter: 0.39, weight: 20, y: 4.5, months: Q_MJSD, esg: false },
+      { name: "SPDR S&P Euro Dividend Aristocrats",            isin: "IE00B5M1WJ87", ter: 0.30, weight: 20, y: 3.3, months: Q_JAJO, esg: false },
+      { name: "Vanguard FTSE All-World High Dividend Yield",   isin: "IE00B8GKDB10", ter: 0.22, weight: 15, y: 3.2, months: Q_MJSD, esg: false },
+    ],
+  },
+];
+
+const MONTHS = ["Jan","Feb","Mrz","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+const TAX_RATE = 0.26375; // Abgeltungssteuer + Soli
+
+/* ---------- State ---------- */
+let state = { sum: 100000, freibetrag: 1000 };
+
+/* ---------- Formatter ---------- */
+const eur0 = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const eur  = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const pct  = (n) => n.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
+
+/* ---------- Farb-Helfer ---------- */
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function varColor(v) { return cssVar(v.cssColor); }
+function hexToRgba(hex, a) {
+  const h = hex.replace("#",""); const b = parseInt(h.length===3 ? h.split("").map(c=>c+c).join("") : h, 16);
+  return `rgba(${(b>>16)&255},${(b>>8)&255},${b&255},${a})`;
+}
+
+/* ============================================================
+   BERECHNUNG
+   ============================================================ */
+function computeVariant(v, sum) {
+  const etfs = v.etfs.map(e => {
+    const capital = sum * e.weight / 100;
+    const annual  = capital * e.y / 100;
+    return { ...e, capital, annual };
+  });
+  const gross = etfs.reduce((s,e) => s + e.annual, 0);
+  const blendedYield = sum > 0 ? gross / sum * 100 : 0;
+  const taxable = Math.max(0, gross - state.freibetrag);
+  const tax = taxable * TAX_RATE;
+  const net = gross - tax;
+  const monthly = Array(12).fill(0);
+  etfs.forEach(e => { const per = e.annual / e.months.length; e.months.forEach(m => monthly[m] += per); });
+  const avgTer = etfs.reduce((s,e)=>s + e.ter * e.weight/100, 0);
+  return { ...v, etfs, gross, net, tax, blendedYield, monthly, avgTer, grossMonthly: gross/12, netMonthly: net/12 };
+}
+function computeAll() { return VARIANTS.map(v => computeVariant(v, state.sum)); }
+
+/* ============================================================
+   RENDER — Karten
+   ============================================================ */
+function renderCards(data) {
+  const el = document.getElementById("cards");
+  el.innerHTML = data.map(d => `
+    <div class="card" data-v="${d.id}">
+      <h3><span class="dot"></span>${d.name}</h3>
+      <div class="tag">${d.tagline}</div>
+      <div class="big-num">${eur0.format(Math.round(d.net))} <small>netto/Jahr</small></div>
+      <dl class="kv">
+        <dt>Rendite p. a.</dt><dd>${pct(d.blendedYield)}</dd>
+        <dt>Brutto / Jahr</dt><dd>${eur0.format(Math.round(d.gross))}</dd>
+        <dt>Ø netto / Monat</dt><dd>${eur0.format(Math.round(d.netMonthly))}</dd>
+        <dt>Ø TER</dt><dd>${pct(d.avgTer)}</dd>
+        <dt>Risiko</dt><dd>${d.risk}</dd>
+        <dt>ESG-Anteil</dt><dd><span class="pill esg-${d.esg}">${d.esg} %</span></dd>
+      </dl>
+    </div>`).join("");
+}
+
+/* ============================================================
+   CHARTS
+   ============================================================ */
+let charts = {};
+function chartFont() { return { family: 'system-ui, -apple-system, "Segoe UI", sans-serif' }; }
+
+function baseGridOpts() {
+  return {
+    grid: { color: cssVar("--grid"), drawBorder: false },
+    border: { color: cssVar("--baseline") },
+    ticks: { color: cssVar("--text-muted"), font: chartFont() },
+  };
+}
+
+function buildIncomeChart(data) {
+  const ctx = document.getElementById("chartIncome");
+  const labels = data.map(d => d.name);
+  charts.income = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "Netto (nach Steuern)", data: data.map(d => Math.round(d.net)),
+          backgroundColor: data.map(d => varColor(d)), borderRadius: 4, borderSkipped: false, barPercentage: 0.6, categoryPercentage: 0.6 },
+        { label: "Steuer", data: data.map(d => Math.round(d.tax)),
+          backgroundColor: data.map(d => hexToRgba(varColor(d), 0.28)), borderRadius: 4, borderSkipped: false, barPercentage: 0.6, categoryPercentage: 0.6 },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { stacked: true, ...baseGridOpts(), grid: { display: false } },
+        y: { stacked: true, ...baseGridOpts(), ticks: { color: cssVar("--text-muted"), font: chartFont(), callback: (v)=> (v/1000)+"k €" } },
+      },
+      plugins: {
+        legend: { position: "top", labels: { color: cssVar("--text-secondary"), font: chartFont(), usePointStyle: true, boxWidth: 8 } },
+        tooltip: {
+          callbacks: {
+            label: (c) => `${c.dataset.label}: ${eur.format(c.raw)}`,
+            afterbody: (items) => {
+              const i = items[0].dataIndex; const d = data[i];
+              return `Brutto gesamt: ${eur.format(Math.round(d.gross))}`;
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+function buildYieldChart(data) {
+  const ctx = document.getElementById("chartYield");
+  charts.yield = new Chart(ctx, {
+    type: "bar",
+    data: { labels: data.map(d=>d.name),
+      datasets: [{ label: "Rendite p. a.", data: data.map(d=> +d.blendedYield.toFixed(2)),
+        backgroundColor: data.map(d=>varColor(d)), borderRadius: 4, borderSkipped: false, barPercentage: 0.6, categoryPercentage: 0.7 }] },
+    options: {
+      indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { ...baseGridOpts(), suggestedMax: 5, ticks: { color: cssVar("--text-muted"), font: chartFont(), callback:(v)=>v+" %" } },
+        y: { ...baseGridOpts(), grid: { display: false } },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (c)=> `${pct(c.raw)} p. a.` } },
+      },
+    },
+  });
+}
+
+function buildEsgChart(data) {
+  const ctx = document.getElementById("chartEsg");
+  charts.esg = new Chart(ctx, {
+    type: "bar",
+    data: { labels: data.map(d=>d.name),
+      datasets: [{ label: "ESG-Anteil", data: data.map(d=>d.esg),
+        backgroundColor: data.map(d=>varColor(d)), borderRadius: 4, borderSkipped: false, barPercentage: 0.6, categoryPercentage: 0.7 }] },
+    options: {
+      indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { ...baseGridOpts(), max: 100, ticks: { color: cssVar("--text-muted"), font: chartFont(), callback:(v)=>v+" %" } },
+        y: { ...baseGridOpts(), grid: { display: false } },
+      },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c)=> `${c.raw} % ESG-/ESG-kompatibel` } } },
+    },
+  });
+}
+
+function buildMonthlyChart(data) {
+  const ctx = document.getElementById("chartMonthly");
+  charts.monthly = new Chart(ctx, {
+    type: "bar",
+    data: { labels: MONTHS,
+      datasets: data.map(d => ({
+        label: d.name,
+        data: d.monthly.map(m=>Math.round(m)),
+        backgroundColor: varColor(d),
+        borderRadius: 3, borderSkipped: false,
+        categoryPercentage: 0.7, barPercentage: 0.9,
+      })) },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { ...baseGridOpts(), grid: { display: false } },
+        y: { ...baseGridOpts(), ticks: { color: cssVar("--text-muted"), font: chartFont(), callback:(v)=> v>=1000 ? (v/1000)+"k €" : v+" €" } },
+      },
+      plugins: {
+        legend: { position: "top", labels: { color: cssVar("--text-secondary"), font: chartFont(), usePointStyle: true, boxWidth: 8 } },
+        tooltip: { callbacks: { label: (c)=> `${c.dataset.label}: ${eur.format(c.raw)}` } },
+      },
+    },
+  });
+}
+
+function buildAllocation(data) {
+  const grid = document.getElementById("allocGrid");
+  grid.innerHTML = data.map(d => `
+    <div class="panel">
+      <h4><span class="dot" style="background:${varColor(d)}"></span>${d.name}</h4>
+      <p class="sub">4 ETFs · Ø TER ${pct(d.avgTer)}</p>
+      <div class="chart-box sm"><canvas id="alloc-${d.id}"></canvas></div>
+    </div>`).join("");
+
+  charts.alloc = data.map(d => {
+    const base = varColor(d);
+    const alphas = [1, 0.72, 0.5, 0.33];
+    return new Chart(document.getElementById(`alloc-${d.id}`), {
+      type: "doughnut",
+      data: {
+        labels: d.etfs.map(e=>e.name),
+        datasets: [{
+          data: d.etfs.map(e=>e.weight),
+          backgroundColor: d.etfs.map((e,i)=> hexToRgba(base, alphas[i] ?? 0.3)),
+          borderColor: cssVar("--surface-1"), borderWidth: 2,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: "58%",
+        plugins: {
+          legend: { position: "bottom", labels: { color: cssVar("--text-secondary"), font: { ...chartFont(), size: 10 }, usePointStyle: true, boxWidth: 7, padding: 8,
+            generateLabels: (chart) => chart.data.labels.map((l,i)=>({
+              text: `${l.length>34 ? l.slice(0,32)+"…" : l} · ${chart.data.datasets[0].data[i]}%`,
+              fillStyle: chart.data.datasets[0].backgroundColor[i], strokeStyle: "transparent",
+              fontColor: cssVar("--text-secondary"), index: i,
+            })) } },
+          tooltip: { callbacks: {
+            label: (c) => {
+              const e = d.etfs[c.dataIndex];
+              return `${e.weight}% · ${eur0.format(Math.round(state.sum*e.weight/100))} · ${pct(e.y)} Rendite`;
+            },
+          } },
+        },
+      },
+    });
+  });
+}
+
+/* ============================================================
+   TABELLE + ETF-DETAILS
+   ============================================================ */
+function renderTable(data) {
+  const rows = [
+    ["Anlagevolumen", d => eur0.format(state.sum)],
+    ["Rendite p. a.", d => pct(d.blendedYield)],
+    ["Brutto / Jahr", d => eur0.format(Math.round(d.gross))],
+    ["Steuer / Jahr", d => eur0.format(Math.round(d.tax))],
+    ["Netto / Jahr", d => `<strong>${eur0.format(Math.round(d.net))}</strong>`],
+    ["Ø netto / Monat", d => eur0.format(Math.round(d.netMonthly))],
+    ["Ø TER", d => pct(d.avgTer)],
+    ["ESG-Anteil", d => d.esg + " %"],
+    ["Risiko", d => d.risk],
+    ["Einzelaktien", d => "0 %"],
+    ["Zahlungsmonate", d => "8 von 12"],
+  ];
+  const head = `<thead><tr><th>Kennzahl</th>${data.map(d=>`<th><span class="vh"><span class="dot" style="background:${varColor(d)}"></span>${d.name}</span></th>`).join("")}</tr></thead>`;
+  const body = `<tbody>${rows.map(([label,fn]) => `<tr><td class="metric">${label}</td>${data.map(d=>`<td>${fn(d)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  document.getElementById("cmpTable").innerHTML = head + body;
+
+  // Delta-Hinweis
+  const n = data.find(d=>d.id==="nachhaltig"), r = data.find(d=>d.id==="rendite"), h = data.find(d=>d.id==="hybrid");
+  const gapNR = r.gross - n.gross, closed = gapNR>0 ? Math.round((h.gross-n.gross)/gapNR*100) : 0;
+  document.getElementById("deltaNote").innerHTML =
+    `<strong>Renditeabstand:</strong> Bei ${eur0.format(state.sum)} liefert die renditeorientierte Variante ${eur0.format(Math.round(gapNR))} mehr Bruttoertrag pro Jahr als die nachhaltige — der Preis für den Verzicht auf Tabak-, Kohle-, Rüstungs- und reine Hochdividendentitel. Der Hybrid schließt davon <strong>~${closed} %</strong> und behält 50 % Nachhaltigkeitsanteil.`;
+}
+
+function renderEtfDetails(data) {
+  document.getElementById("etfDetails").innerHTML = data.map((d,idx) => `
+    <details class="etf" ${idx===0?"open":""}>
+      <summary><span class="dot" style="background:${varColor(d)}"></span>${d.name}
+        <span style="font-weight:500;color:var(--text-muted)"> · ${pct(d.blendedYield)} · ${eur0.format(Math.round(d.gross))} brutto/Jahr</span>
+        <span class="chev">▸</span></summary>
+      <table class="etf-table">
+        <thead><tr><th>ETF</th><th>ISIN</th><th>TER</th><th>Gewicht</th><th>Rendite</th><th>Kapital</th><th>Dividende/Jahr</th></tr></thead>
+        <tbody>
+          ${d.etfs.map(e=>`<tr>
+            <td>${e.name}${e.esg?' 🌱':''}</td>
+            <td style="font-variant-numeric:tabular-nums">${e.isin}</td>
+            <td>${pct(e.ter)}</td>
+            <td>${e.weight} %</td>
+            <td>${pct(e.y)}</td>
+            <td>${eur0.format(Math.round(e.capital))}</td>
+            <td>${eur0.format(Math.round(e.annual))}</td>
+          </tr>`).join("")}
+        </tbody>
+      </table>
+    </details>`).join("")
+    + `<p class="sub" style="margin-top:12px">🌱 = ETF mit ESG-Filter · * ISIN vor Kauf verifizieren (mehrere Anteilsklassen möglich — ausschüttende „Dist"-Variante wählen).</p>`;
+}
+
+/* ============================================================
+   ORCHESTRIERUNG
+   ============================================================ */
+function destroyCharts() {
+  Object.values(charts).forEach(c => { if (Array.isArray(c)) c.forEach(x=>x.destroy()); else if (c) c.destroy(); });
+  charts = {};
+}
+function renderAll() {
+  const data = computeAll();
+  // Chart.js-Defaults an aktuelles Theme koppeln (fängt Legenden-/Tooltip-Text ab)
+  Chart.defaults.color = cssVar("--text-secondary");
+  Chart.defaults.borderColor = cssVar("--grid");
+  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  renderCards(data);
+  renderTable(data);
+  renderEtfDetails(data);
+  destroyCharts();
+  buildIncomeChart(data);
+  buildYieldChart(data);
+  buildEsgChart(data);
+  buildMonthlyChart(data);
+  buildAllocation(data);
+}
+
+/* ---------- Nur Datenwerte aktualisieren (schneller als full rebuild) ---------- */
+function updateData() {
+  const data = computeAll();
+  renderCards(data);
+  renderTable(data);
+  renderEtfDetails(data);
+  if (charts.income) {
+    charts.income.data.datasets[0].data = data.map(d=>Math.round(d.net));
+    charts.income.data.datasets[1].data = data.map(d=>Math.round(d.tax));
+    charts.income.update();
+  }
+  if (charts.monthly) {
+    data.forEach((d,i)=> charts.monthly.data.datasets[i].data = d.monthly.map(m=>Math.round(m)));
+    charts.monthly.update();
+  }
+  // yield & esg sind volumenunabhängig -> kein Update nötig
+  // Allokations-Tooltips lesen state.sum live -> kein Update nötig
+}
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+function setSum(v, sourceEl) {
+  v = Math.max(1000, Math.min(1000000, Math.round(v)));
+  state.sum = v;
+  const input = document.getElementById("sumInput"), range = document.getElementById("sumRange");
+  if (sourceEl !== input) input.value = v;
+  if (sourceEl !== range) range.value = Math.max(range.min, Math.min(range.max, v));
+  document.querySelectorAll(".preset").forEach(b => b.classList.toggle("active", +b.dataset.sum === v));
+  updateData();
+}
+
+document.getElementById("sumInput").addEventListener("input", (e)=> setSum(+e.target.value || 0, e.target));
+document.getElementById("sumRange").addEventListener("input", (e)=> setSum(+e.target.value, e.target));
+document.querySelectorAll(".preset").forEach(b => b.addEventListener("click", ()=> setSum(+b.dataset.sum)));
+document.querySelectorAll("#taxSeg button").forEach(b => b.addEventListener("click", ()=>{
+  document.querySelectorAll("#taxSeg button").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active");
+  state.freibetrag = +b.dataset.frei;
+  updateData();
+}));
+
+/* ---------- Theme-Toggle ---------- */
+const themeBtn = document.getElementById("themeToggle");
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  themeBtn.textContent = t === "dark" ? "☀️ Hell" : "🌙 Dunkel";
+  localStorage.setItem("div-theme", t);
+  renderAll(); // Charts mit neuen Palettenfarben neu aufbauen
+}
+themeBtn.addEventListener("click", ()=> applyTheme(document.documentElement.getAttribute("data-theme")==="dark" ? "light" : "dark"));
+
+/* ---------- Init ---------- */
+(function init(){
+  const saved = localStorage.getItem("div-theme");
+  const t = saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.setAttribute("data-theme", t);
+  themeBtn.textContent = t === "dark" ? "☀️ Hell" : "🌙 Dunkel";
+  renderAll();
+})();
+</script>
+</body>
+</html>
